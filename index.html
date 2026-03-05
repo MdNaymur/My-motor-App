@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Universal Motor Dashboard</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<style>
+
+body{
+background:#111;
+color:white;
+font-family:Arial;
+text-align:center;
+margin:0;
+}
+
+h2{margin:15px}
+
+.status{
+width:16px;
+height:16px;
+border-radius:50%;
+display:inline-block;
+background:red;
+}
+
+.btn{
+width:120px;
+height:120px;
+border-radius:50%;
+border:none;
+font-size:20px;
+font-weight:bold;
+color:white;
+margin:15px;
+}
+
+.green{background:#00b300;}
+.redbtn{background:#cc0000;}
+
+.indicator{
+width:90%;
+max-width:360px;
+margin:14px auto;
+padding:20px;
+font-size:22px;
+border-radius:14px;
+background:#333;
+}
+
+.high{background:#b30000;}
+.low{background:#006600;}
+.wait{background:#444;}
+
+.topbtn{
+padding:10px 20px;
+margin:10px;
+font-size:16px;
+}
+
+#settings{
+display:none;
+background:#222;
+padding:20px;
+margin:20px;
+border-radius:10px;
+}
+
+input{
+padding:10px;
+font-size:16px;
+width:150px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>Universal Motor Dashboard</h2>
+
+Device :
+<b id="devicename"></b>
+
+<br><br>
+
+ESP Status :
+<span id="esp" class="status"></span>
+
+<br><br>
+
+<button class="btn green"
+ontouchstart="send('relay1')"
+onmousedown="send('relay1')">
+START
+</button>
+
+<button class="btn redbtn"
+ontouchstart="send('relay2')"
+onmousedown="send('relay2')">
+STOP
+</button>
+
+<div id="in1" class="indicator wait">সুরক্ষা ব্যাবস্থা : WAITING...</div>
+<div id="in2" class="indicator wait">মটর স্টেট : WAITING...</div>
+<div id="in3" class="indicator wait">পানি স্টেট : WAITING...</div>
+
+<br>
+
+<button class="topbtn" onclick="toggleSettings()">⚙ Settings</button>
+<button class="topbtn" onclick="showHelp()">❓ Help</button>
+
+<div id="settings">
+
+<h3>Device Settings</h3>
+
+Device ID<br><br>
+
+<input id="deviceInput" placeholder="naim01">
+
+<br><br>
+
+<button onclick="saveDevice()">Save</button>
+
+</div>
+
+<script>
+
+let deviceID = localStorage.getItem("deviceID") || "naim01";
+
+document.getElementById("devicename").innerText = deviceID;
+document.getElementById("deviceInput").value = deviceID;
+
+const client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
+
+let espOnline=false;
+
+client.on("connect",()=>{
+
+subscribeTopics()
+
+})
+
+function subscribeTopics(){
+
+client.subscribe(deviceID+"/input1")
+client.subscribe(deviceID+"/input2")
+client.subscribe(deviceID+"/input3")
+client.subscribe(deviceID+"/status")
+
+}
+
+client.on("message",(topic,message)=>{
+
+const msg = message.toString()
+
+if(topic===deviceID+"/status"){
+
+espOnline = (msg==="ONLINE")
+
+document.getElementById("esp").style.background =
+espOnline ? "lime":"red"
+
+if(!espOnline){
+
+for(let i=1;i<=3;i++){
+
+const el=document.getElementById("in"+i)
+
+el.className="indicator wait"
+el.innerHTML="কারেন্ট নেই"
+
+}
+
+}
+
+}
+
+if(espOnline && topic.startsWith(deviceID+"/input")){
+
+const num=topic.slice(-1)
+
+const el=document.getElementById("in"+num)
+
+if(num=="1"){
+
+if(msg==="HIGH"){
+
+el.className="indicator high"
+el.innerHTML="মোটর চালু করার জন্য প্রস্তুত না"
+
+}else{
+
+el.className="indicator low"
+el.innerHTML="মোটর চালু করার জন্য প্রস্তুত"
+
+}
+
+}
+
+if(num=="2"){
+
+if(msg==="HIGH"){
+
+el.className="indicator high"
+el.innerHTML="মোটর চালু না"
+
+}else{
+
+el.className="indicator low"
+el.innerHTML="মোটর চালু"
+
+}
+
+}
+
+if(num=="3"){
+
+if(msg==="HIGH"){
+
+el.className="indicator high"
+el.innerHTML="পানি উঠতেছে না"
+
+}else{
+
+el.className="indicator low"
+el.innerHTML="পানি উঠতেছে"
+
+}
+
+}
+
+}
+
+})
+
+function send(relay){
+
+client.publish(deviceID+"/"+relay,"ON")
+
+}
+
+function toggleSettings(){
+
+const s=document.getElementById("settings")
+
+s.style.display = s.style.display=="none" ? "block":"none"
+
+}
+
+function saveDevice(){
+
+deviceID=document.getElementById("deviceInput").value
+
+localStorage.setItem("deviceID",deviceID)
+
+alert("Device Saved : "+deviceID)
+
+location.reload()
+
+}
+
+function showHelp(){
+
+alert(
+"Motor Control Dashboard\n\n"+
+"Device ID পরিবর্তন করতে Settings এ যান\n\n"+
+"Help / Support:\n"+
+"+8801305514344"
+)
+
+}
+
+</script>
+
+</body>
+</html>
